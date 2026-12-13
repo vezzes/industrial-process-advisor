@@ -1,0 +1,54 @@
+plant_id: bakery_a
+name: "Bakery A: tunnel oven, bread"
+
+columns:                       # raw column -> canonical signal and the unit the column is stored in
+  zone1_temp:      {signal: heat_1,    unit: degC}
+  zone2_temp:      {signal: heat_2,    unit: degC}
+  belt_speed:      {signal: speed,     unit: m/min}
+  dough_moisture:  {signal: moisture,  unit: pct}
+  steam_pressure:  {signal: pressure,  unit: bar}
+  hall_humidity:   {signal: humidity,  unit: pct}
+  line_load:       {signal: load,      unit: pct}
+  drive_vibration: {signal: vibration, unit: mm/s}
+
+recipes:                       # canonical units
+  white_bread: {heat_1: 180, heat_2: 200, speed: 2.00, moisture: 38.0, pressure: 3.2}
+  whole_wheat: {heat_1: 185, heat_2: 205, speed: 1.80, moisture: 40.0, pressure: 3.2}
+  baguette:    {heat_1: 200, heat_2: 220, speed: 1.60, moisture: 36.0, pressure: 3.6}
+
+tolerances: {heat_1: 6.0, heat_2: 6.0, speed: 0.12, moisture: 1.5, pressure: 0.25}
+
+limits:
+  abs:                         # absolute operating limits for commanded values
+    heat_1: [150, 225]
+    heat_2: [170, 245]
+    speed: [1.2, 2.6]
+    moisture: [30, 46]
+    pressure: [2.2, 4.2]
+
+vibration: {baseline: 2.5, alarm: 4.5, stop: 7.0}
+
+safety:
+  interlocks:
+    - {signal: vibration, op: ">=", value: 7.0, allow_only: [inspect_drive],
+       message: "Vibration at or above the stop limit: stop the line and call maintenance."}
+    - {signal: heat_1, op: ">=", value: 222, allow_only: [heat1_down_5, heat_down_5, heat_down_10],
+       message: "Zone 1 near its over-temperature limit: only cooling actions are allowed."}
+
+economics:
+  throughput_value_per_hour: 600
+  defect_cost_per_hour: {overheat: 900, undercooked: 500, moisture: 400, mechanical: 1200}
+
+simulator:                     # NOT read by production code: ground truth of the synthetic plant
+  seed: 11
+  lag:   {heat_1: 0.25, heat_2: 0.25, speed: 0.60, moisture: 0.12, pressure: 0.35}
+  gain:  {heat_1: 0.95, heat_2: 0.90, speed: 1.00, moisture: 0.80, pressure: 0.90, vibration: 0.90}
+  proc_noise:   {heat_1: 0.6, heat_2: 0.6, speed: 0.012, moisture: 0.15, pressure: 0.02}
+  sensor_noise: {heat_1: 0.4, heat_2: 0.4, speed: 0.01, moisture: 0.12, pressure: 0.015, humidity: 0.8, load: 1.0, vibration: 0.12}
+  label: {c_h1: 0.50, c_h2: 0.50, c_speed: 1.0, c_load: 0.15, over_thr: 1.4, under_thr: 1.4,
+          hum_k: 0.35, moist_thr: 2.0, vib_thr_rel: 1.0, press_thr: 3.0, noise: 0.25}
+  disturb: {heat: 0.0030, speed: 0.0008, moisture: 0.0035, pressure: 0.0014, vib: 0.0007}
+  disturb_amp: {heat: 2.8, speed: 2.2, moisture: 2.0, pressure: 3.0, vib: 1.4}
+  wear: {cycle_days: 6.0, frac_at_end: 1.35}
+  humidity: {regime_sd: 10.0, diurnal: 8.0}
+  operator: {notice_prob: 0.25, wrong_prob: 0.12, cooldown: 7, proxy_noise: 0.35}

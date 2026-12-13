@@ -1,0 +1,122 @@
+# Base configuration for the "thermal_line" family: a conveyor line with a two-zone oven,
+# dough/product moisture, a utility (steam) pressure and a drive.
+# A plant file only overrides VALUES (setpoints, tolerances, units, limits, economics).
+# It cannot change the list of signals or classes: those define the family, and the family
+# is what lets models pre-trained on other plants be reused.
+
+family: thermal_line
+resolution_min: 5
+timestamp_column: timestamp
+recipe_column: recipe
+label_column: outcome        # inspection / lab result per timestamp: one of the classes below
+
+signals:
+  heat_1:    {kind: controlled, unit: degC,  label: "Oven zone 1 temperature"}
+  heat_2:    {kind: controlled, unit: degC,  label: "Oven zone 2 temperature"}
+  speed:     {kind: controlled, unit: m/min, label: "Belt speed"}
+  moisture:  {kind: controlled, unit: pct,   label: "Product moisture"}
+  pressure:  {kind: controlled, unit: bar,   label: "Steam pressure"}
+  humidity:  {kind: context,    unit: pct,   label: "Hall humidity"}
+  load:      {kind: context,    unit: pct,   label: "Line load"}
+  vibration: {kind: condition,  unit: mm/s,  label: "Drive vibration"}
+
+classes:
+  ok: "Normal"
+  overheat: "Overheat / burn"
+  undercooked: "Undercooked"
+  moisture: "Moisture out of spec"
+  mechanical: "Drive / steam fault"
+
+context_refs:
+  humidity: {ref: 50.0, scale: 15.0}
+  load:     {ref: 75.0, scale: 15.0}
+
+valid_range:      # physical plausibility, canonical units
+  heat_1: [0, 400]
+  heat_2: [0, 400]
+  speed: [0, 8]
+  moisture: [0, 100]
+  pressure: [0, 12]
+  humidity: [0, 100]
+  load: [0, 120]
+  vibration: [0, 60]
+
+quality:
+  stuck_window: 6          # steps with an exactly constant value => stuck sensor
+  max_step:                # largest believable jump vs the recent median, canonical units
+    heat_1: 40
+    heat_2: 40
+    speed: 1.0
+    moisture: 8
+    pressure: 1.5
+    humidity: 20
+    load: 25
+    vibration: 6
+  critical: [heat_1, heat_2, speed, moisture, pressure, vibration]
+
+policy:
+  warn_risk: 0.20          # risk of any deviation at which the status turns to "watch"
+  alert_risk: 0.50
+  min_gain: 0.10           # an action must cut risk by at least this much
+  horizons_steps: [3, 6, 12]   # forecast risk 15 / 30 / 60 minutes ahead (5-minute steps)
+  default_mode: balanced
+
+modes:                     # weights on the cost components used to rank actions
+  balanced:         {quality: 1.0, throughput: 1.0, energy: 1.0, effort: 1.0}
+  quality_first:    {quality: 2.0, throughput: 0.5, energy: 0.3, effort: 0.7}
+  throughput_first: {quality: 0.8, throughput: 2.0, energy: 0.5, effort: 1.5}
+  eco:              {quality: 1.0, throughput: 0.7, energy: 2.5, effort: 1.0}
+
+economics:                 # money per hour; replace with the plant's own numbers
+  currency: EUR
+  horizon_min: 60
+  defect_cost_per_hour:    # expected loss for one hour spent in this state
+    overheat: 900
+    undercooked: 500
+    moisture: 400
+    mechanical: 1200
+  throughput_value_per_hour: 600
+  energy_cost_per_degC_hour: 4.0
+  downtime_cost_per_hour: 1500
+  intervention_cost: 5
+
+gates:                     # shadow-mode acceptance gates before advice goes live
+  auc_deviation: 0.90      # min
+  ece: 0.05                # max
+  conformal_coverage: 0.85 # min
+  fault_recall: 0.70       # min, on critical sensors
+  resolution_gain: 0.25    # min: top-1 resolution rate minus "do nothing" rate
+
+safety:
+  max_dev_tol:             # an action may not push a signal further than this many tolerances from recipe
+    heat_1: 4.0
+    heat_2: 4.0
+    speed: 3.0
+    moisture: 3.0
+    pressure: 3.0
+  interlocks: []
+
+response:
+  horizon_steps: 6         # gains are "share of the commanded change realised after 30 min"
+  prior_gain: 0.75
+  shrink_n0: 12
+  min_rct_n: 8
+
+uncertainty:
+  conformal_alpha: 0.10
+  ood_quantile: 0.999
+
+actions:                   # canonical units; add = absolute change, rel = relative change
+  - {id: none, label: "No change, keep monitoring", changes: {}, eta_min: 0, downtime_min: 0}
+  - {id: heat1_down_5, label: "Lower zone 1 setpoint by 5 °C", changes: {heat_1: {add: -5}}, eta_min: 6, downtime_min: 0}
+  - {id: heat_down_5, label: "Lower both zone setpoints by 5 °C", changes: {heat_1: {add: -5}, heat_2: {add: -5}}, eta_min: 8, downtime_min: 0}
+  - {id: heat_down_10, label: "Lower both zone setpoints by 10 °C", changes: {heat_1: {add: -10}, heat_2: {add: -10}}, eta_min: 12, downtime_min: 0}
+  - {id: heat_up_5, label: "Raise both zone setpoints by 5 °C", changes: {heat_1: {add: 5}, heat_2: {add: 5}}, eta_min: 8, downtime_min: 0}
+  - {id: heat_up_10, label: "Raise both zone setpoints by 10 °C", changes: {heat_1: {add: 10}, heat_2: {add: 10}}, eta_min: 12, downtime_min: 0}
+  - {id: speed_up_10, label: "Increase belt speed by 10 %", changes: {speed: {rel: 0.10}}, eta_min: 2, downtime_min: 0}
+  - {id: speed_down_10, label: "Decrease belt speed by 10 %", changes: {speed: {rel: -0.10}}, eta_min: 2, downtime_min: 0}
+  - {id: water_up, label: "Increase water dosing by 5 %", changes: {moisture: {add: 2.0}}, eta_min: 4, downtime_min: 0}
+  - {id: water_down, label: "Decrease water dosing by 5 %", changes: {moisture: {add: -2.0}}, eta_min: 4, downtime_min: 0}
+  - {id: steam_down, label: "Lower steam pressure by 0.3 bar", changes: {pressure: {add: -0.3}}, eta_min: 3, downtime_min: 0}
+  - {id: steam_up, label: "Raise steam pressure by 0.3 bar", changes: {pressure: {add: 0.3}}, eta_min: 3, downtime_min: 0}
+  - {id: inspect_drive, label: "Stop the line 10 min: inspect the drive", changes: {vibration: {rel: -0.6}}, eta_min: 10, downtime_min: 10}

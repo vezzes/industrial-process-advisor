@@ -1,0 +1,52 @@
+plant_id: bakery_b
+name: "Bakery B: older oven, US units, rolls and loaves"
+
+columns:                       # this plant's historian stores imperial units
+  oven_front_F:    {signal: heat_1,    unit: degF}
+  oven_rear_F:     {signal: heat_2,    unit: degF}
+  conveyor_fpm:    {signal: speed,     unit: ft/min}
+  mix_moisture_pct: {signal: moisture, unit: pct}
+  steam_psi:       {signal: pressure,  unit: psi}
+  room_rh:         {signal: humidity,  unit: pct}
+  utilization:     {signal: load,      unit: pct}
+  motor_vib_ips:   {signal: vibration, unit: in/s}
+
+recipes:
+  sandwich_loaf: {heat_1: 190, heat_2: 210, speed: 1.70, moisture: 39.0, pressure: 3.0}
+  dinner_rolls:  {heat_1: 205, heat_2: 215, speed: 2.10, moisture: 36.5, pressure: 3.3}
+
+tolerances: {heat_1: 7.0, heat_2: 7.0, speed: 0.10, moisture: 1.4, pressure: 0.22}
+
+limits:
+  abs:
+    heat_1: [160, 235]
+    heat_2: [180, 250]
+    speed: [1.2, 2.6]
+    moisture: [31, 45]
+    pressure: [2.0, 4.0]
+
+vibration: {baseline: 3.0, alarm: 5.5, stop: 8.0}
+
+safety:
+  interlocks:
+    - {signal: vibration, op: ">=", value: 8.0, allow_only: [inspect_drive],
+       message: "Vibration at or above the stop limit: stop the line and call maintenance."}
+
+economics:
+  throughput_value_per_hour: 520
+  defect_cost_per_hour: {overheat: 800, undercooked: 450, moisture: 380, mechanical: 1100}
+  downtime_cost_per_hour: 1300
+
+simulator:
+  seed: 23
+  lag:   {heat_1: 0.15, heat_2: 0.15, speed: 0.55, moisture: 0.10, pressure: 0.30}
+  gain:  {heat_1: 0.80, heat_2: 0.80, speed: 0.95, moisture: 0.70, pressure: 0.85, vibration: 0.80}
+  proc_noise:   {heat_1: 0.8, heat_2: 0.8, speed: 0.012, moisture: 0.18, pressure: 0.02}
+  sensor_noise: {heat_1: 0.6, heat_2: 0.6, speed: 0.012, moisture: 0.15, pressure: 0.02, humidity: 1.0, load: 1.2, vibration: 0.15}
+  label: {c_h1: 0.60, c_h2: 0.60, c_speed: 0.7, c_load: 0.20, over_thr: 1.5, under_thr: 1.5,
+          hum_k: 0.30, moist_thr: 2.2, vib_thr_rel: 1.0, press_thr: 3.2, noise: 0.30}
+  disturb: {heat: 0.0034, speed: 0.0008, moisture: 0.0030, pressure: 0.0012, vib: 0.0007}
+  disturb_amp: {heat: 2.6, speed: 2.0, moisture: 2.0, pressure: 3.0, vib: 1.4}
+  wear: {cycle_days: 8.0, frac_at_end: 1.30}
+  humidity: {regime_sd: 11.0, diurnal: 6.0}
+  operator: {notice_prob: 0.22, wrong_prob: 0.15, cooldown: 7, proxy_noise: 0.40}

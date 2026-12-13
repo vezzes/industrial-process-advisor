@@ -1,0 +1,29 @@
+# Defaults for the "process_generic" family: a continuous process monitored by many sensors, where the job is
+# detection and diagnosis of faults (no recipes, no operator actions, no economics).
+# A plant file lists its own signals, classes and column mapping; everything else comes from here.
+
+family: process_generic
+resolution_min: 3
+timestamp_column: timestamp
+recipe_column: recipe
+label_column: outcome
+
+quality:
+  stuck_window: 6          # per-signal overrides: quality.stuck_window_by_signal (calibrated on normal data at onboarding)
+  critical: []             # a faulty sensor only blocks diagnosis if listed here; empty = report only
+
+detection:
+  target_false_alarm: 0.01   # per-sample false-alarm rate on normal data, sets the alarm threshold
+  consecutive: 3             # alarm is declared after this many consecutive samples above the threshold
+  guard_rows: 10             # rows right after a fault starts are ignored when learning (the fault is not visible yet)
+
+uncertainty:
+  conformal_alpha: 0.10
+  ood_quantile: 0.999
+
+gates:                     # same gate names as the thermal family; unmeasurable ones stay "not measured"
+  auc_deviation: 0.90      # min, detection AUC (any fault vs normal)
+  ece: 0.05                # max
+  conformal_coverage: 0.85 # min
+  fault_recall: 0.70       # min, sensor-fault detector recall (needs labelled sensor faults)
+  resolution_gain: 0.25    # not applicable: this family does not recommend actions

@@ -1,0 +1,18 @@
+# Tool configuration only. The project is run from the source tree (configs/ and knowledge/ live beside the package),
+# so it is deliberately not packaged for PyPI.
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q -p no:cacheprovider"
+filterwarnings = ["ignore::DeprecationWarning", "ignore::FutureWarning", "ignore::UserWarning"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B"]
+ignore = ["E501", "E402", "E731", "E741", "B905", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E702"]

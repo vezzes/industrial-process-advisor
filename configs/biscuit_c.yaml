@@ -1,0 +1,59 @@
+plant_id: biscuit_c
+name: "Biscuit C: fast oven, moisture-critical product"
+
+columns:
+  oven_z1_c:     {signal: heat_1,    unit: degC}
+  oven_z2_c:     {signal: heat_2,    unit: degC}
+  band_speed:    {signal: speed,     unit: m/min}
+  dough_h2o:     {signal: moisture,  unit: pct}
+  steam_kpa:     {signal: pressure,  unit: kPa}
+  ambient_rh:    {signal: humidity,  unit: pct}
+  line_util:     {signal: load,      unit: pct}
+  gearbox_vib:   {signal: vibration, unit: mm/s}
+
+recipes:
+  butter_biscuit: {heat_1: 210, heat_2: 230, speed: 3.00, moisture: 22.0, pressure: 2.8}
+  oat_cookie:     {heat_1: 200, heat_2: 220, speed: 2.60, moisture: 24.0, pressure: 2.8}
+  cracker:        {heat_1: 220, heat_2: 240, speed: 3.40, moisture: 18.0, pressure: 3.0}
+
+tolerances: {heat_1: 5.0, heat_2: 5.0, speed: 0.20, moisture: 1.0, pressure: 0.20}
+
+limits:
+  abs:
+    heat_1: [180, 240]
+    heat_2: [200, 260]
+    speed: [2.0, 4.2]
+    moisture: [15, 28]
+    pressure: [2.0, 3.6]
+
+vibration: {baseline: 2.2, alarm: 4.0, stop: 6.5}
+
+safety:
+  interlocks:
+    - {signal: vibration, op: ">=", value: 6.5, allow_only: [inspect_drive],
+       message: "Vibration at or above the stop limit: stop the line and call maintenance."}
+
+economics:
+  throughput_value_per_hour: 900
+  defect_cost_per_hour: {overheat: 1300, undercooked: 800, moisture: 900, mechanical: 1500}
+  downtime_cost_per_hour: 2200
+
+action_overrides:              # smaller steps for a tighter process
+  water_up:   {label: "Increase water dosing by 3 %", changes: {moisture: {add: 1.0}}}
+  water_down: {label: "Decrease water dosing by 3 %", changes: {moisture: {add: -1.0}}}
+  steam_down: {label: "Lower steam pressure by 0.2 bar", changes: {pressure: {add: -0.2}}}
+  steam_up:   {label: "Raise steam pressure by 0.2 bar", changes: {pressure: {add: 0.2}}}
+
+simulator:
+  seed: 37
+  lag:   {heat_1: 0.35, heat_2: 0.35, speed: 0.65, moisture: 0.18, pressure: 0.40}
+  gain:  {heat_1: 1.00, heat_2: 0.95, speed: 1.00, moisture: 0.90, pressure: 0.95, vibration: 0.95}
+  proc_noise:   {heat_1: 0.5, heat_2: 0.5, speed: 0.02, moisture: 0.10, pressure: 0.015}
+  sensor_noise: {heat_1: 0.35, heat_2: 0.35, speed: 0.015, moisture: 0.08, pressure: 0.012, humidity: 0.7, load: 0.9, vibration: 0.10}
+  label: {c_h1: 0.45, c_h2: 0.45, c_speed: 1.1, c_load: 0.10, over_thr: 1.3, under_thr: 1.3,
+          hum_k: 0.50, moist_thr: 1.7, vib_thr_rel: 1.0, press_thr: 3.0, noise: 0.22}
+  disturb: {heat: 0.0026, speed: 0.0008, moisture: 0.0040, pressure: 0.0014, vib: 0.0006}
+  disturb_amp: {heat: 2.8, speed: 2.2, moisture: 2.4, pressure: 3.0, vib: 1.4}
+  wear: {cycle_days: 5.0, frac_at_end: 1.40}
+  humidity: {regime_sd: 10.0, diurnal: 7.0}
+  operator: {notice_prob: 0.28, wrong_prob: 0.10, cooldown: 7, proxy_noise: 0.30}
