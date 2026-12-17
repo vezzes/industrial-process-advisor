@@ -34,6 +34,21 @@ def test_expected_change_uses_gain_and_relative_steps(cfg):
     assert expected_change(gains, action_by_id(cfg)["speed_up_10"], state)["speed"] == pytest.approx(0.1)
 
 
+def test_expected_change_caps_vibration_at_healthy_baseline(cfg):
+    from padvisor.config import action_by_id
+    from padvisor.simulator import counterfactual_values
+
+    action = action_by_id(cfg)["inspect_drive"]
+    state = {"vibration": cfg["vibration"]["alarm"]}
+    gains = {"vibration": {"gain": 1.0}}                  # a large learned gain must not break the physical floor
+    dv = expected_change(gains, action, state, cfg)["vibration"]
+    truth = counterfactual_values(cfg, state, "inspect_drive")["vibration"]
+    after = state["vibration"] + dv
+    assert after == pytest.approx(truth)
+    assert after == pytest.approx(cfg["vibration"]["baseline"])
+    assert expected_change(gains, action, state)["vibration"] < dv   # uncapped call stays linear (legacy API)
+
+
 def _hist(vib_rel, hum, n=900):
     t = pd.date_range("2026-01-01", periods=n, freq="5min")
     return pd.DataFrame({"timestamp": t, "vibration": vib_rel, "humidity": hum})

@@ -146,7 +146,7 @@ class Advisor:
         shifts = np.zeros((A, WIN, len(SIGNALS)))
         after_states, changes = [], []
         for i, a in enumerate(self.actions):
-            ch = expected_change(art.gains, a, state)
+            ch = expected_change(art.gains, a, state, cfg)
             for s, dv in ch.items():
                 shifts[i, :, IDX[s]] = dv / self.scale[s]
             after_states.append({**state, **{s: state[s] + dv for s, dv in ch.items()}})

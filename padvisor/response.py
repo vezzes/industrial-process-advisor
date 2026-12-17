@@ -177,10 +177,19 @@ def default_prior(cfg: dict, pooled: dict | None = None) -> dict:
     return {s: float((pooled or {}).get(s, base)) for s in RESP_SIGNALS}
 
 
-def expected_change(gains: dict, action: dict, state: dict) -> dict[str, float]:
-    """Expected change of each signal ~30 min after the action, in canonical units."""
+def expected_change(gains: dict, action: dict, state: dict, cfg: dict | None = None) -> dict[str, float]:
+    """Expected change of each signal ~30 min after the action, in canonical units.
+
+    An inspection can remove wear above the healthy baseline, but it cannot make a drive
+    better than new: the vibration drop is capped by the same floor the simulator uses
+    in `counterfactual_values`. Without a config the raw linear estimate is returned.
+    """
     out = {}
     for s, ch in action["changes"].items():
         cmd = ch["add"] if "add" in ch else ch["rel"] * state[s]
-        out[s] = gains[s]["gain"] * cmd
+        dv = gains[s]["gain"] * cmd
+        if s == "vibration" and cfg is not None:
+            floor = min(state[s], float(cfg["vibration"]["baseline"]))
+            dv = max(dv, floor - state[s])
+        out[s] = dv
     return out
